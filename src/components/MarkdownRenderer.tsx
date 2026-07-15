@@ -1,163 +1,130 @@
 import React from 'react';
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface MarkdownRendererProps {
   content: string;
 }
 
 export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
-  // Simple custom parser for markdown to render nicely with tailwind classes
-  const lines = content.split('\n');
-  let inList = false;
-  const renderedElements: React.ReactNode[] = [];
+  return (
+    <div className="markdown-body select-text">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          // Custom head elements with Space Grotesk feel (font-display)
+          h1: ({ children }) => (
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-zinc-100 mt-6 mb-3 font-display tracking-tight">
+              {children}
+            </h2>
+          ),
+          h2: ({ children }) => (
+            <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-zinc-100 mt-5 mb-2.5 font-display tracking-tight border-b border-slate-150/80 dark:border-zinc-800/80 pb-1">
+              {children}
+            </h3>
+          ),
+          h3: ({ children }) => (
+            <h4 className="text-base sm:text-lg font-bold text-slate-800 dark:text-zinc-200 mt-4 mb-2 font-display">
+              {children}
+            </h4>
+          ),
+          p: ({ children }) => (
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-zinc-300 mb-4 font-sans">
+              {children}
+            </p>
+          ),
+          ul: ({ children }) => (
+            <ul className="list-disc pl-5 mb-4 space-y-1.5 text-slate-600 dark:text-zinc-300 text-sm font-sans">
+              {children}
+            </ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="list-decimal pl-5 mb-4 space-y-1.5 text-slate-600 dark:text-zinc-300 text-sm font-sans">
+              {children}
+            </ol>
+          ),
+          li: ({ children }) => (
+            <li className="text-sm leading-relaxed text-slate-600 dark:text-zinc-300">
+              {children}
+            </li>
+          ),
+          blockquote: ({ children }) => (
+            <blockquote className="pl-4 py-2 my-4 border-l-4 border-indigo-500 bg-indigo-50/30 text-indigo-900 rounded-r dark:bg-indigo-950/20 dark:text-indigo-300 dark:border-indigo-400 font-sans text-sm italic">
+              {children}
+            </blockquote>
+          ),
+          strong: ({ children }) => (
+            <strong className="font-extrabold text-slate-900 dark:text-zinc-100">
+              {children}
+            </strong>
+          ),
+          code: ({ node, className, children, ...props }) => {
+            const match = /language-(\w+)/.exec(className || '');
+            const isInline = !match && !String(children).includes('\n');
+            
+            if (isInline) {
+              return (
+                <code className="px-1.5 py-0.5 font-mono text-xs text-indigo-600 bg-indigo-50 rounded border border-indigo-100/60 dark:bg-indigo-950/30 dark:border-indigo-900/40 dark:text-indigo-400">
+                  {children}
+                </code>
+              );
+            }
 
-  const parseInlineMarkdown = (text: string) => {
-    // Regex for bold **text**
-    const boldRegex = /\*\*(.*?)\*\*/g;
-    // Regex for code `text`
-    const codeRegex = /`(.*?)`/g;
-
-    let parts: React.ReactNode[] = [text];
-
-    // Bold replacement
-    parts = parts.flatMap((part) => {
-      if (typeof part !== 'string') return part;
-      const elements: React.ReactNode[] = [];
-      let lastIndex = 0;
-      let match;
-
-      // Re-run regex on string
-      const localBoldRegex = /\*\*(.*?)\*\*/g;
-      while ((match = localBoldRegex.exec(part)) !== null) {
-        if (match.index > lastIndex) {
-          elements.push(part.substring(lastIndex, match.index));
-        }
-        elements.push(
-          <strong key={`bold-${match.index}`} className="font-semibold text-gray-900 dark:text-white">
-            {match[1]}
-          </strong>
-        );
-        lastIndex = localBoldRegex.lastIndex;
-      }
-
-      if (lastIndex < part.length) {
-        elements.push(part.substring(lastIndex));
-      }
-
-      return elements.length > 0 ? elements : [part];
-    });
-
-    // Code replacement
-    parts = parts.flatMap((part) => {
-      if (typeof part !== 'string') return part;
-      const elements: React.ReactNode[] = [];
-      let lastIndex = 0;
-      let match;
-
-      const localCodeRegex = /`(.*?)`/g;
-      while ((match = localCodeRegex.exec(part)) !== null) {
-        if (match.index > lastIndex) {
-          elements.push(part.substring(lastIndex, match.index));
-        }
-        elements.push(
-          <code key={`code-${match.index}`} className="px-1.5 py-0.5 font-mono text-xs text-rose-600 bg-rose-50 rounded border border-rose-100 dark:bg-rose-950/30 dark:border-rose-900/40 dark:text-rose-400">
-            {match[1]}
-          </code>
-        );
-        lastIndex = localCodeRegex.lastIndex;
-      }
-
-      if (lastIndex < part.length) {
-        elements.push(part.substring(lastIndex));
-      }
-
-      return elements.length > 0 ? elements : [part];
-    });
-
-    return parts;
-  };
-
-  const listItems: React.ReactNode[] = [];
-
-  lines.forEach((line, idx) => {
-    const trimmed = line.trim();
-
-    // End list if line is not a list item
-    if (!trimmed.startsWith('* ') && !trimmed.startsWith('- ') && !trimmed.startsWith('1. ') && inList) {
-      inList = false;
-      renderedElements.push(
-        <ul key={`list-${idx}`} className="pl-6 mb-4 space-y-1.5 list-disc text-gray-700 dark:text-gray-300">
-          {[...listItems]}
-        </ul>
-      );
-      listItems.length = 0;
-    }
-
-    // Headers
-    if (trimmed.startsWith('### ')) {
-      renderedElements.push(
-        <h4 key={`h3-${idx}`} className="mt-5 mb-2.5 text-lg font-bold text-gray-900 dark:text-white first:mt-0">
-          {parseInlineMarkdown(trimmed.substring(4))}
-        </h4>
-      );
-    } else if (trimmed.startsWith('## ')) {
-      renderedElements.push(
-        <h3 key={`h2-${idx}`} className="mt-6 mb-3 text-xl font-bold border-b border-gray-100 pb-1 text-gray-900 dark:text-white first:mt-0">
-          {parseInlineMarkdown(trimmed.substring(3))}
-        </h3>
-      );
-    } else if (trimmed.startsWith('# ')) {
-      renderedElements.push(
-        <h2 key={`h1-${idx}`} className="mt-8 mb-4 text-2xl font-extrabold text-gray-900 dark:text-white first:mt-0">
-          {parseInlineMarkdown(trimmed.substring(2))}
-        </h2>
-      );
-    }
-    // Lists
-    else if (trimmed.startsWith('* ') || trimmed.startsWith('- ')) {
-      inList = true;
-      listItems.push(
-        <li key={`li-${idx}`} className="text-sm">
-          {parseInlineMarkdown(trimmed.substring(2))}
-        </li>
-      );
-    } else if (trimmed.startsWith('1. ')) {
-      inList = true;
-      listItems.push(
-        <li key={`li-num-${idx}`} className="list-decimal text-sm ml-1">
-          {parseInlineMarkdown(trimmed.substring(3))}
-        </li>
-      );
-    }
-    // Empty line
-    else if (trimmed === '') {
-      renderedElements.push(<div key={`space-${idx}`} className="h-2" />);
-    }
-    // Blockquote
-    else if (trimmed.startsWith('> ')) {
-      renderedElements.push(
-        <blockquote key={`quote-${idx}`} className="pl-4 py-1.5 my-3 border-l-4 border-emerald-500 bg-emerald-50/50 text-emerald-800 rounded-r dark:bg-emerald-950/10 dark:text-emerald-300">
-          {parseInlineMarkdown(trimmed.substring(2))}
-        </blockquote>
-      );
-    }
-    // Normal paragraphs
-    else {
-      renderedElements.push(
-        <p key={`p-${idx}`} className="mb-3 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
-          {parseInlineMarkdown(line)}
-        </p>
-      );
-    }
-  });
-
-  // If we ended file but still in list, flush list items
-  if (inList && listItems.length > 0) {
-    renderedElements.push(
-      <ul key="list-end" className="pl-6 mb-4 space-y-1.5 list-disc text-gray-700 dark:text-gray-300">
-        {[...listItems]}
-      </ul>
-    );
-  }
-
-  return <div className="prose max-w-none">{renderedElements}</div>;
+            return (
+              <pre className="p-4 my-4 font-mono text-xs bg-slate-950 text-slate-200 rounded-xl overflow-x-auto border border-slate-800 shadow-inner">
+                <code className={className} {...props}>
+                  {children}
+                </code>
+              </pre>
+            );
+          },
+          // Custom beautifully styled table components according to the Linear Design System
+          table: ({ children }) => (
+            <div className="w-full overflow-x-auto my-5 rounded-xl border border-slate-250/60 dark:border-zinc-800 shadow-sm">
+              <table className="min-w-full divide-y divide-slate-200 dark:divide-zinc-800 text-sm">
+                {children}
+              </table>
+            </div>
+          ),
+          thead: ({ children }) => (
+            <thead className="bg-slate-50/50 dark:bg-zinc-950/40">
+              {children}
+            </thead>
+          ),
+          tbody: ({ children }) => (
+            <tbody className="divide-y divide-slate-100 dark:divide-zinc-850 bg-white dark:bg-zinc-900/20">
+              {children}
+            </tbody>
+          ),
+          tr: ({ children }) => (
+            <tr className="hover:bg-slate-50/20 dark:hover:bg-zinc-800/10 transition-colors">
+              {children}
+            </tr>
+          ),
+          th: ({ children }) => (
+            <th className="px-4 py-3 text-left text-xs font-bold font-mono uppercase tracking-wider text-slate-700 dark:text-zinc-300">
+              {children}
+            </th>
+          ),
+          td: ({ children }) => (
+            <td className="px-4 py-3 text-sm text-slate-600 dark:text-zinc-300 align-middle">
+              {children}
+            </td>
+          ),
+          a: ({ href, children }) => (
+            <a 
+              href={href} 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+            >
+              {children}
+            </a>
+          ),
+        }}
+      >
+        {content}
+      </Markdown>
+    </div>
+  );
 }
