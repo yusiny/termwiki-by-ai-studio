@@ -1,0 +1,8 @@
+{
+  "name": "사내 용어 및 약어 도우미",
+  "description": "임직원들이 함께 가꾸어 나가는 사내 전문 용어 및 약어 위키 사전",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
